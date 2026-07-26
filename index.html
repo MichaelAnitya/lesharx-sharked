@@ -52,6 +52,12 @@
   .seat .nm { font-size: 10.5px; font-weight: 600; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .seat .nm.you { color: var(--blue); }
   .seat .bal { font-family: var(--font-d); font-weight: 600; font-size: 12.5px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .seat .think {
+    font-size: 9px; color: var(--blue); margin-top: 2px; height: 12px;
+    visibility: hidden; animation: thinkpulse 1.1s ease-in-out infinite;
+  }
+  .seat .think.on { visibility: visible; }
+  @keyframes thinkpulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
   .seat .delta {
     position: absolute; top: 2px; right: 5px; font-weight: 800; font-size: 11.5px;
     opacity: 0; pointer-events: none;
@@ -63,19 +69,28 @@
 
   .banner {
     text-align: center; font-family: var(--font-d); font-weight: 600; font-size: 13px;
-    color: var(--dim); min-height: 22px; margin-bottom: 10px; transition: color .2s;
+    color: var(--dim); min-height: 22px; margin-bottom: 4px; transition: color .2s;
   }
   .banner.hot { color: var(--blue); }
   .banner.gold { color: var(--gold); }
+  .timerwrap { height: 4px; border-radius: 2px; background: var(--panel-2); margin: 0 auto 10px; max-width: 340px; overflow: hidden; visibility: hidden; }
+  .timerwrap.on { visibility: visible; }
+  #timerbar { height: 100%; width: 100%; background: var(--blue); border-radius: 2px; }
 
   .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
   .card {
     background: var(--panel-2); border: 1.5px solid var(--line); border-radius: 13px;
     padding: 12px 6px 10px; text-align: center; cursor: not-allowed; position: relative;
-    transition: transform .15s, border-color .15s, box-shadow .15s; user-select: none;
+    transition: transform .15s, border-color .15s, box-shadow .15s, opacity .3s, filter .3s; user-select: none;
   }
-  .cards.live .card { cursor: pointer; }
-  .cards.live .card:hover { transform: translateY(-4px); border-color: var(--blue); box-shadow: 0 8px 22px rgba(56,169,228,0.22); }
+  .cards.live .card:not(.taken) { cursor: pointer; }
+  .cards.live .card:not(.taken):hover { transform: translateY(-4px); border-color: var(--blue); box-shadow: 0 8px 22px rgba(56,169,228,0.22); }
+  .card.taken { opacity: 0.4; filter: grayscale(0.85); cursor: default; }
+  .card .takenby {
+    position: absolute; top: 6px; right: 6px; width: 21px; height: 21px; border-radius: 50%;
+    border: 1.5px solid var(--line-2); object-fit: cover; display: none;
+  }
+  .card.taken .takenby { display: block; }
   .card .ico { font-size: 26px; line-height: 1; }
   .card .cn { font-family: var(--font-d); font-weight: 600; font-size: 11px; margin-top: 6px; }
   .card .sw { font-size: 10.5px; color: var(--dim); margin-top: 3px; font-variant-numeric: tabular-nums; }
@@ -92,6 +107,25 @@
   @keyframes fin { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; } }
   #feed b { font-weight: 800; }
   .g { color: var(--good); } .b { color: var(--bad); } .go { color: var(--gold); } .bl { color: var(--blue); }
+
+  .popup {
+    position: fixed; inset: 0; z-index: 60; display: none;
+    align-items: center; justify-content: center; pointer-events: none;
+  }
+  .popup.show { display: flex; }
+  .popup .ptxt {
+    font-family: var(--font-d); font-weight: 800; font-size: clamp(34px, 9vw, 58px);
+    color: var(--ink); text-shadow: 0 0 46px rgba(56,169,228,0.65);
+    animation: ppop 1.5s ease forwards;
+  }
+  .popup .ptxt.gold { color: var(--gold); text-shadow: 0 0 46px rgba(244,201,93,0.55); }
+  @keyframes ppop {
+    0% { opacity: 0; transform: scale(0.7); }
+    18% { opacity: 1; transform: scale(1.04); }
+    28% { transform: scale(1); }
+    75% { opacity: 1; }
+    100% { opacity: 0; transform: scale(1.06); }
+  }
 
   .overlay { position: fixed; inset: 0; background: rgba(3,6,10,0.82); z-index: 90; display: none; align-items: center; justify-content: center; padding: 18px; }
   .overlay.open { display: flex; }
@@ -162,6 +196,7 @@
 
   <div class="seats" id="seats"></div>
   <div class="banner" id="banner">Welcome to the reef.</div>
+  <div class="timerwrap" id="timerwrap"><div id="timerbar"></div></div>
   <div class="cards" id="cards"></div>
 
   <div class="feedbox">
@@ -174,14 +209,17 @@
   </footer>
 </div>
 
+<div class="popup" id="popup"><div class="ptxt" id="ptxt"></div></div>
+
 <div class="overlay open" id="intro-overlay">
   <div class="panelbox">
     <h2>SHARK<em>ED</em></h2>
     <p class="sub">Six sharks. Ten rounds. Most chips wins the pool.</p>
     <div class="rules">
       <b>Entry:</b> 100 points each &rarr; 600-point prize pool. You play with 2,500 chips.<br>
-      <b>Your turn:</b> pick one of the 8 sub-DAO cards. Low-risk cards usually pay small; high-risk cards usually punish, but pay big.<br>
-      <b>Specials (rare):</b> Steal takes the card's value from the richest shark. Donate feeds the poorest. Pick 2 forces two bonus picks.<br>
+      <b>Your turn:</b> pick a card within <b>20 seconds</b> or one is picked for you. Low-risk cards usually pay small; high-risk cards usually punish, but pay big.<br>
+      <b>Each card can only be taken once per round</b> &mdash; slow pickers get squeezed.<br>
+      <b>Specials (rare):</b> Steal takes the card's value from the richest shark. Donate feeds the poorest. Pick 2 forces two bonus picks (one per round, max).<br>
       <b>Bust at 0 chips</b> and you're out. Tie for first &rarr; sudden-death bonus round.<br>
       <b>Payout:</b> 1st +300, 2nd +200, 3rd +100.
     </div>
@@ -201,6 +239,9 @@
 <script>
 (function () {
   var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var FAST = /[?&]fast/.test(location.search);
+  function ms(x) { return RM ? Math.min(x, 60) : (FAST ? Math.max(60, x * 0.18) : x); }
+
   var CARDS = [
     { name: 'Halo', ico: '😇', swing: 50, tier: 'low' },
     { name: 'Coral', ico: '🪸', swing: 100, tier: 'low' },
@@ -212,15 +253,16 @@
     { name: 'Crown', ico: '👑', swing: 600, tier: 'high' },
   ];
   var TIER = { low: { p: 0.60, label: 'Low' }, med: { p: 0.50, label: 'Med' }, high: { p: 0.42, label: 'High' } };
-  var ROUNDS = 10, CHIPS = 2500, NP = 6;
-  var SPECIAL = 0.12, P_STEAL = 0.06, P_DONATE = 0.024; // then pick2 up to 0.12
+  var PREF = { low: ['low', 'med', 'high'], med: ['med', 'low', 'high'], high: ['high', 'med', 'low'] };
+  var ROUNDS = 10, CHIPS = 2500, NP = 6, HUMAN_MS = 20000;
+  var SPECIAL = 0.12, P_STEAL = 0.06, P_DONATE = 0.024;
   var PLAYERS = [
     { name: 'You', img: 'assets/logo.webp', human: true },
-    { name: 'Chomps', img: 'assets/bot1.webp' },
-    { name: 'Finley', img: 'assets/bot2.webp' },
-    { name: 'Bruce', img: 'assets/bot3.webp' },
-    { name: 'Mako', img: 'assets/bot4.webp' },
-    { name: 'Tigra', img: 'assets/bot5.webp' },
+    { name: 'Chomps', img: 'assets/bot1.webp', think: [700, 1500] },
+    { name: 'Finley', img: 'assets/bot2.webp', think: [1800, 3200] },
+    { name: 'Bruce', img: 'assets/bot3.webp', think: [3000, 4800] },
+    { name: 'Mako', img: 'assets/bot4.webp', think: [1300, 2600] },
+    { name: 'Tigra', img: 'assets/bot5.webp', think: [2000, 3800] },
   ];
 
   var seatsEl = document.getElementById('seats');
@@ -228,17 +270,19 @@
   var feedEl = document.getElementById('feed');
   var bannerEl = document.getElementById('banner');
   var roundEl = document.getElementById('round');
+  var timerwrapEl = document.getElementById('timerwrap');
+  var timerbarEl = document.getElementById('timerbar');
 
-  var bal, alive, humanResolve = null, gameOn = false;
+  var bal, alive, takenBy, pick2Used, humanResolve = null, humanTimer = null;
 
-  function sleep(ms) { return new Promise(function (r) { setTimeout(r, RM ? Math.min(ms, 60) : ms); }); }
+  function sleep(t) { return new Promise(function (r) { setTimeout(r, ms(t)); }); }
 
   function buildSeats() {
     seatsEl.innerHTML = '';
     PLAYERS.forEach(function (p, i) {
       var d = document.createElement('div');
       d.className = 'seat'; d.id = 'seat' + i;
-      d.innerHTML = '<span class="crownmark">👑</span><img src="' + p.img + '" alt=""><div class="nm' + (p.human ? ' you' : '') + '">' + p.name + '</div><div class="bal" id="bal' + i + '">' + CHIPS.toLocaleString() + '</div><span class="delta" id="delta' + i + '"></span>';
+      d.innerHTML = '<span class="crownmark">👑</span><img src="' + p.img + '" alt=""><div class="nm' + (p.human ? ' you' : '') + '">' + p.name + '</div><div class="bal" id="bal' + i + '">' + CHIPS.toLocaleString() + '</div><div class="think" id="think' + i + '">thinking…</div><span class="delta" id="delta' + i + '"></span>';
       seatsEl.appendChild(d);
     });
   }
@@ -248,12 +292,32 @@
     CARDS.forEach(function (c, i) {
       var d = document.createElement('div');
       d.className = 'card'; d.id = 'card' + i;
-      d.innerHTML = '<div class="ico">' + c.ico + '</div><div class="cn">' + c.name + '</div><div class="sw">&plusmn;' + c.swing + '</div><div class="rk ' + c.tier + '">' + TIER[c.tier].label + ' risk</div>';
+      d.innerHTML = '<img class="takenby" id="takenby' + i + '" src="" alt=""><div class="ico">' + c.ico + '</div><div class="cn">' + c.name + '</div><div class="sw">&plusmn;' + c.swing + '</div><div class="rk ' + c.tier + '">' + TIER[c.tier].label + ' risk</div>';
       d.addEventListener('click', function () {
-        if (humanResolve) { var r = humanResolve; humanResolve = null; cardsEl.classList.remove('live'); r(i); }
+        if (humanResolve && takenBy[i] < 0) {
+          var r = humanResolve; humanResolve = null;
+          stopHumanTimer();
+          cardsEl.classList.remove('live');
+          r(i);
+        }
       });
       cardsEl.appendChild(d);
     });
+  }
+
+  function renderCards() {
+    CARDS.forEach(function (c, i) {
+      var el = document.getElementById('card' + i);
+      var by = takenBy[i];
+      el.classList.toggle('taken', by >= 0);
+      if (by >= 0) document.getElementById('takenby' + i).src = PLAYERS[by].img;
+    });
+  }
+
+  function availCards() {
+    var a = [];
+    for (var i = 0; i < 8; i++) if (takenBy[i] < 0) a.push(i);
+    return a;
   }
 
   function setBal(i, v, delta) {
@@ -286,6 +350,15 @@
     bannerEl.className = 'banner ' + (cls || '');
   }
 
+  function popup(text, gold) {
+    var pt = document.getElementById('ptxt');
+    pt.textContent = text;
+    pt.className = 'ptxt' + (gold ? ' gold' : '');
+    var p = document.getElementById('popup');
+    p.classList.remove('show'); void p.offsetWidth; p.classList.add('show');
+    return sleep(1550).then(function () { p.classList.remove('show'); });
+  }
+
   function nameOf(i) { return i === 0 ? '<b class="bl">You</b>' : '<b>' + PLAYERS[i].name + '</b>'; }
 
   function richestOther(p) {
@@ -302,20 +375,74 @@
   function botPick(p, r) {
     var lead = 0, best = -Infinity;
     for (var i = 0; i < NP; i++) if (alive[i] && bal[i] > best) { best = bal[i]; lead = i; }
-    var gap = bal[lead] - bal[p], tier;
-    if (ROUNDS - r <= 3 && gap > 400) tier = 'high';
-    else if (gap <= 150) tier = 'low';
-    else if (gap <= 500) tier = 'med';
-    else tier = 'high';
-    var opts = CARDS.map(function (c, i) { return c.tier === tier ? i : -1; }).filter(function (i) { return i >= 0; });
-    return opts[Math.floor(Math.random() * opts.length)];
+    var gap = bal[lead] - bal[p], want;
+    if (ROUNDS - r <= 3 && gap > 400) want = 'high';
+    else if (gap <= 150) want = 'low';
+    else if (gap <= 500) want = 'med';
+    else want = 'high';
+    var avail = availCards();
+    var order = PREF[want];
+    for (var k = 0; k < order.length; k++) {
+      var opts = avail.filter(function (i) { return CARDS[i].tier === order[k]; });
+      if (opts.length) return opts[Math.floor(Math.random() * opts.length)];
+    }
+    return avail[0];
+  }
+
+  function startHumanTimer(onExpire) {
+    var T = RM ? HUMAN_MS : (FAST ? 6000 : HUMAN_MS);
+    timerwrapEl.classList.add('on');
+    timerbarEl.style.transition = 'none';
+    timerbarEl.style.width = '100%';
+    void timerbarEl.offsetWidth;
+    if (!RM) {
+      timerbarEl.style.transition = 'width ' + T + 'ms linear';
+      timerbarEl.style.width = '0%';
+    }
+    humanTimer = setTimeout(onExpire, T);
+  }
+  function stopHumanTimer() {
+    if (humanTimer) { clearTimeout(humanTimer); humanTimer = null; }
+    timerwrapEl.classList.remove('on');
+  }
+
+  function choose(p, r, promptMsg) {
+    if (p === 0) {
+      banner(promptMsg || 'Your turn — pick a card', 'hot');
+      cardsEl.classList.add('live');
+      return new Promise(function (res) {
+        humanResolve = res;
+        startHumanTimer(function () {
+          if (humanResolve) {
+            var rr = humanResolve; humanResolve = null;
+            stopHumanTimer();
+            cardsEl.classList.remove('live');
+            var avail = availCards();
+            var pick = avail[Math.floor(Math.random() * avail.length)];
+            log('<b class="bl">You</b> ran out of time — <b>auto-pick</b>');
+            rr(pick);
+          }
+        });
+      });
+    }
+    var t = PLAYERS[p].think;
+    var wait = t[0] + Math.random() * (t[1] - t[0]);
+    document.getElementById('think' + p).classList.add('on');
+    banner(PLAYERS[p].name + ' is thinking…');
+    return sleep(wait).then(function () {
+      document.getElementById('think' + p).classList.remove('on');
+      return botPick(p, r);
+    });
   }
 
   async function resolvePick(p, ci, r, allowSpecial) {
     var c = CARDS[ci];
+    takenBy[ci] = p;
+    renderCards();
     var cardEl = document.getElementById('card' + ci);
     cardEl.classList.remove('flash'); void cardEl.offsetWidth; cardEl.classList.add('flash');
-    await sleep(650);
+    banner(PLAYERS[p].name + ' picked ' + c.name + '…', p === 0 ? 'hot' : '');
+    await sleep(780);
     var roll = Math.random();
     if (allowSpecial && roll < P_STEAL) {
       var v = richestOther(p);
@@ -333,11 +460,12 @@
         log(nameOf(p) + ' flipped ' + c.ico + ' <b>Donate</b> — gave <b class="go">' + amt2 + '</b> to ' + nameOf(w));
         banner(PLAYERS[p].name + ' donates ' + amt2 + ' to ' + PLAYERS[w].name, 'gold');
       }
-    } else if (allowSpecial && roll < SPECIAL) {
+    } else if (allowSpecial && roll < SPECIAL && !pick2Used && availCards().length > 0) {
+      pick2Used = true;
       log(nameOf(p) + ' flipped ' + c.ico + ' <b class="go">Pick 2!</b> — two bonus picks');
       banner(PLAYERS[p].name + ' hits Pick 2 — two more cards!', 'gold');
-      await sleep(700);
-      for (var k = 0; k < 2 && alive[p]; k++) {
+      await sleep(800);
+      for (var k = 0; k < 2 && alive[p] && availCards().length > 0; k++) {
         var ci2 = await choose(p, r, 'Pick 2 — bonus card ' + (k + 1) + ' of 2');
         await resolvePick(p, ci2, r, false);
       }
@@ -353,32 +481,28 @@
       document.getElementById('seat' + p).classList.add('dead');
       log(nameOf(p) + ' <b class="b">busted out</b> 💀');
       banner(PLAYERS[p].name + ' is out of chips!', 'hot');
-      await sleep(700);
+      await sleep(800);
     }
-  }
-
-  function choose(p, r, promptMsg) {
-    if (p === 0) {
-      banner(promptMsg || 'Your turn — pick a card', 'hot');
-      cardsEl.classList.add('live');
-      return new Promise(function (res) { humanResolve = res; });
-    }
-    return sleep(RM ? 60 : 620 + Math.random() * 320).then(function () { return botPick(p, r); });
   }
 
   async function turn(p, r) {
     if (!alive[p]) return;
     for (var i = 0; i < NP; i++) document.getElementById('seat' + i).classList.toggle('turn', i === p);
-    if (p !== 0) banner(PLAYERS[p].name + ' is picking…');
     var ci = await choose(p, r);
     await resolvePick(p, ci, r, true);
-    await sleep(280);
+    await sleep(350);
+  }
+
+  function resetSpread() {
+    takenBy = [-1, -1, -1, -1, -1, -1, -1, -1];
+    pick2Used = false;
+    renderCards();
   }
 
   async function bonusRound() {
-    banner('SUDDEN DEATH — everyone picks one card', 'gold');
+    resetSpread();
+    await popup('SUDDEN DEATH', true);
     log('<b class="go">⚡ Bonus round!</b> Tie for first — sudden death.');
-    await sleep(900);
     for (var p = 0; p < NP; p++) {
       if (!alive[p]) continue;
       for (var i = 0; i < NP; i++) document.getElementById('seat' + i).classList.toggle('turn', i === p);
@@ -398,10 +522,11 @@
     buildSeats(); markLeader();
     feedEl.innerHTML = '';
     log('Six sharks paid <b class="go">100</b> each — the pool is <b class="go">600</b>. Good luck. 🦈');
-    gameOn = true;
     for (var r = 0; r < ROUNDS; r++) {
       if (alive.filter(Boolean).length <= 1) break;
       roundEl.textContent = r + 1;
+      resetSpread();
+      await popup('ROUND ' + (r + 1));
       log('<b>— Round ' + (r + 1) + ' —</b>');
       for (var p = 0; p < NP; p++) {
         await turn((p + r) % NP, r);
@@ -416,7 +541,6 @@
   }
 
   function endGame(rk) {
-    gameOn = false;
     var pay = [300, 200, 100, 0, 0, 0];
     var youRank = rk.indexOf(0);
     var title = youRank === 0 ? 'You ate the table 🦈' : (youRank <= 2 ? 'In the money' : (alive[0] ? 'The reef wins this time' : 'Busted out'));
@@ -461,7 +585,9 @@
     game();
   });
 
-  buildSeats(); buildCards();
+  takenBy = [-1, -1, -1, -1, -1, -1, -1, -1];
+  pick2Used = false;
+  buildSeats(); buildCards(); renderCards();
 })();
 </script>
 </body>
