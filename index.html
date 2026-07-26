@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sharked — the LeSharX card game</title>
+<meta name="description" content="Sharked: a multiplayer press-your-luck card game for the LeSharX community. Play against five bot sharks.">
+<meta property="og:title" content="Sharked — the LeSharX card game">
+<meta property="og:description" content="Pick cards, steal from the leader, survive 10 rounds. A game for the LeSharX community.">
+<meta property="og:image" content="https://michaelanitya.github.io/lesharx-sharked/assets/logo.webp">
+<link rel="icon" type="image/webp" href="assets/logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Unbounded:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #05070a; --panel: #0b1017; --panel-2: #101827;
+    --line: rgba(72,160,220,0.16); --line-2: rgba(72,160,220,0.34);
+    --blue: #38a9e4; --blue-deep: #1878b8; --ink: #eef4f8;
+    --dim: #8ba3b5; --faint: #55707f;
+    --good: #47d18a; --bad: #ff6470; --gold: #f4c95d;
+    --font-d: "Unbounded", sans-serif; --font-b: "Archivo", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink); font-family: var(--font-b);
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    padding: 0 12px 40px;
+    background-image: radial-gradient(ellipse 70% 38% at 50% -5%, rgba(56,169,228,0.13), transparent 65%);
+  }
+  .wrap { width: 100%; max-width: 720px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 0 12px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand img { width: 36px; height: 36px; border-radius: 9px; }
+  .brand .t { font-family: var(--font-d); font-weight: 800; font-size: 18px; }
+  .brand .t em { font-style: normal; color: var(--blue); }
+  .brand .s { font-size: 10.5px; color: var(--dim); margin-top: 1px; }
+  .hud { display: flex; gap: 8px; align-items: center; }
+  .chip { font-size: 11.5px; color: var(--dim); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
+  .chip b { color: var(--blue); font-weight: 800; }
+  .chip.pool b { color: var(--gold); }
+
+  .seats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; margin-bottom: 12px; }
+  .seat {
+    background: var(--panel); border: 1.5px solid var(--line); border-radius: 12px;
+    padding: 8px 6px 7px; text-align: center; position: relative; transition: border-color .2s, opacity .3s, transform .2s;
+  }
+  .seat.turn { border-color: var(--blue); box-shadow: 0 0 16px rgba(56,169,228,0.25); transform: translateY(-2px); }
+  .seat.dead { opacity: 0.32; filter: grayscale(1); }
+  .seat img { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--line-2); object-fit: cover; }
+  .seat.turn img { border-color: var(--blue); }
+  .seat .nm { font-size: 10.5px; font-weight: 600; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seat .nm.you { color: var(--blue); }
+  .seat .bal { font-family: var(--font-d); font-weight: 600; font-size: 12.5px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .seat .delta {
+    position: absolute; top: 2px; right: 5px; font-weight: 800; font-size: 11.5px;
+    opacity: 0; pointer-events: none;
+  }
+  .seat .delta.show { animation: dpop 1.4s ease forwards; }
+  @keyframes dpop { 0% { opacity: 0; transform: translateY(4px); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
+  .seat .crownmark { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); font-size: 13px; display: none; }
+  .seat.lead .crownmark { display: block; }
+
+  .banner {
+    text-align: center; font-family: var(--font-d); font-weight: 600; font-size: 13px;
+    color: var(--dim); min-height: 22px; margin-bottom: 10px; transition: color .2s;
+  }
+  .banner.hot { color: var(--blue); }
+  .banner.gold { color: var(--gold); }
+
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .card {
+    background: var(--panel-2); border: 1.5px solid var(--line); border-radius: 13px;
+    padding: 12px 6px 10px; text-align: center; cursor: not-allowed; position: relative;
+    transition: transform .15s, border-color .15s, box-shadow .15s; user-select: none;
+  }
+  .cards.live .card { cursor: pointer; }
+  .cards.live .card:hover { transform: translateY(-4px); border-color: var(--blue); box-shadow: 0 8px 22px rgba(56,169,228,0.22); }
+  .card .ico { font-size: 26px; line-height: 1; }
+  .card .cn { font-family: var(--font-d); font-weight: 600; font-size: 11px; margin-top: 6px; }
+  .card .sw { font-size: 10.5px; color: var(--dim); margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .card .rk { font-size: 8.5px; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 5px; font-weight: 800; }
+  .card .rk.low { color: var(--good); } .card .rk.med { color: var(--gold); } .card .rk.high { color: var(--bad); }
+  .card.flash { animation: cflash 0.7s ease; }
+  @keyframes cflash { 0% { box-shadow: 0 0 0 rgba(56,169,228,0); } 30% { box-shadow: 0 0 30px rgba(56,169,228,0.55); border-color: var(--blue); } 100% { box-shadow: none; } }
+
+  .feedbox { background: var(--panel); border: 1px solid var(--line); border-radius: 13px; padding: 12px 14px; }
+  .feedbox .fh { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); margin-bottom: 8px; }
+  #feed { list-style: none; padding: 0; max-height: 168px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+  #feed li { font-size: 12.5px; color: var(--dim); padding: 4px 0; border-bottom: 1px solid rgba(72,160,220,0.07); animation: fin .3s ease; }
+  #feed li:first-child { color: var(--ink); }
+  @keyframes fin { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; } }
+  #feed b { font-weight: 800; }
+  .g { color: var(--good); } .b { color: var(--bad); } .go { color: var(--gold); } .bl { color: var(--blue); }
+
+  .overlay { position: fixed; inset: 0; background: rgba(3,6,10,0.82); z-index: 90; display: none; align-items: center; justify-content: center; padding: 18px; }
+  .overlay.open { display: flex; }
+  .panelbox {
+    background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 18px;
+    padding: 26px 24px; width: 100%; max-width: 420px; animation: rise .35s ease; text-align: center;
+    max-height: 90vh; overflow-y: auto;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  .panelbox h2 { font-family: var(--font-d); font-weight: 800; font-size: 19px; margin-bottom: 6px; }
+  .panelbox h2 em { font-style: normal; color: var(--blue); }
+  .panelbox .sub { font-size: 13px; color: var(--dim); line-height: 1.65; margin-bottom: 16px; }
+  .rules { text-align: left; font-size: 12.5px; color: var(--dim); line-height: 1.7; margin-bottom: 18px; }
+  .rules b { color: var(--ink); }
+  .btn {
+    font-family: var(--font-b); font-weight: 800; font-size: 14px; padding: 14px 28px;
+    border-radius: 12px; border: none; cursor: pointer; background: var(--blue); color: #04121e;
+    transition: filter .15s, transform .1s;
+  }
+  .btn:hover { filter: brightness(1.12); } .btn:active { transform: translateY(1px); }
+  .podium { list-style: none; padding: 0; margin-bottom: 18px; text-align: left; }
+  .podium li {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px;
+    font-size: 13.5px; margin-bottom: 4px; border: 1px solid transparent;
+  }
+  .podium li.me { background: rgba(56,169,228,0.1); border-color: var(--line-2); }
+  .podium img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
+  .podium .r { font-family: var(--font-d); font-weight: 800; width: 20px; color: var(--faint); }
+  .podium li:nth-child(1) .r { color: var(--gold); }
+  .podium li:nth-child(2) .r { color: #c8d6e0; }
+  .podium li:nth-child(3) .r { color: #c88a5a; }
+  .podium .pn { flex: 1; font-weight: 600; }
+  .podium .pb { font-variant-numeric: tabular-nums; color: var(--dim); }
+  .podium .pay { font-weight: 800; width: 60px; text-align: right; }
+  .cf { position: fixed; top: -14px; z-index: 95; width: 8px; height: 13px; border-radius: 2px; pointer-events: none; animation: cfall linear forwards; }
+  @keyframes cfall { to { transform: translateY(105vh) rotate(660deg); opacity: 0.1; } }
+
+  footer { margin-top: 22px; text-align: center; font-size: 11px; color: var(--faint); line-height: 1.8; }
+  footer a { color: var(--dim); text-decoration: none; }
+  footer a:hover { color: var(--blue); }
+
+  @media (max-width: 560px) {
+    .seats { grid-template-columns: repeat(3, 1fr); }
+    .cards { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .card .ico { font-size: 21px; }
+    .card .cn { font-size: 9.5px; }
+    .card .sw { font-size: 9.5px; }
+    .hud { flex-wrap: wrap; justify-content: flex-end; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <img src="assets/logo.webp" alt="LeSharX">
+      <div>
+        <div class="t">SHARK<em>ED</em></div>
+        <div class="s">The LeSharX card game &middot; prototype</div>
+      </div>
+    </div>
+    <div class="hud">
+      <span class="chip">Round <b id="round">–</b>/10</span>
+      <span class="chip pool">Pool <b id="pool">600</b></span>
+    </div>
+  </header>
+
+  <div class="seats" id="seats"></div>
+  <div class="banner" id="banner">Welcome to the reef.</div>
+  <div class="cards" id="cards"></div>
+
+  <div class="feedbox">
+    <div class="fh">Table feed</div>
+    <ul id="feed"></ul>
+  </div>
+
+  <footer>
+    A community game prototype for <a href="https://michaelanitya.github.io/lesharx-website/" target="_blank" rel="noopener">LeSharX</a> &middot; points are simulated &middot; ruleset balanced across 20,000 simulated games
+  </footer>
+</div>
+
+<div class="overlay open" id="intro-overlay">
+  <div class="panelbox">
+    <h2>SHARK<em>ED</em></h2>
+    <p class="sub">Six sharks. Ten rounds. Most chips wins the pool.</p>
+    <div class="rules">
+      <b>Entry:</b> 100 points each &rarr; 600-point prize pool. You play with 2,500 chips.<br>
+      <b>Your turn:</b> pick one of the 8 sub-DAO cards. Low-risk cards usually pay small; high-risk cards usually punish, but pay big.<br>
+      <b>Specials (rare):</b> Steal takes the card's value from the richest shark. Donate feeds the poorest. Pick 2 forces two bonus picks.<br>
+      <b>Bust at 0 chips</b> and you're out. Tie for first &rarr; sudden-death bonus round.<br>
+      <b>Payout:</b> 1st +300, 2nd +200, 3rd +100.
+    </div>
+    <button class="btn" id="start-btn">Take a seat</button>
+  </div>
+</div>
+
+<div class="overlay" id="end-overlay">
+  <div class="panelbox">
+    <h2 id="end-title">Game over</h2>
+    <p class="sub" id="end-sub"></p>
+    <ul class="podium" id="podium"></ul>
+    <button class="btn" id="again-btn">Play again</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var CARDS = [
+    { name: 'Halo', ico: '😇', swing: 50, tier: 'low' },
+    { name: 'Coral', ico: '🪸', swing: 100, tier: 'low' },
+    { name: 'Gold', ico: '🪙', swing: 150, tier: 'low' },
+    { name: 'Naked', ico: '🍑', swing: 300, tier: 'med' },
+    { name: 'Hoodie', ico: '🧥', swing: 350, tier: 'med' },
+    { name: 'Pimp', ico: '💰', swing: 500, tier: 'high' },
+    { name: 'Suit', ico: '🕴️', swing: 550, tier: 'high' },
+    { name: 'Crown', ico: '👑', swing: 600, tier: 'high' },
+  ];
+  var TIER = { low: { p: 0.60, label: 'Low' }, med: { p: 0.50, label: 'Med' }, high: { p: 0.42, label: 'High' } };
+  var ROUNDS = 10, CHIPS = 2500, NP = 6;
+  var SPECIAL = 0.12, P_STEAL = 0.06, P_DONATE = 0.024; // then pick2 up to 0.12
+  var PLAYERS = [
+    { name: 'You', img: 'assets/logo.webp', human: true },
+    { name: 'Chomps', img: 'assets/bot1.webp' },
+    { name: 'Finley', img: 'assets/bot2.webp' },
+    { name: 'Bruce', img: 'assets/bot3.webp' },
+    { name: 'Mako', img: 'assets/bot4.webp' },
+    { name: 'Tigra', img: 'assets/bot5.webp' },
+  ];
+
+  var seatsEl = document.getElementById('seats');
+  var cardsEl = document.getElementById('cards');
+  var feedEl = document.getElementById('feed');
+  var bannerEl = document.getElementById('banner');
+  var roundEl = document.getElementById('round');
+
+  var bal, alive, humanResolve = null, gameOn = false;
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, RM ? Math.min(ms, 60) : ms); }); }
+
+  function buildSeats() {
+    seatsEl.innerHTML = '';
+    PLAYERS.forEach(function (p, i) {
+      var d = document.createElement('div');
+      d.className = 'seat'; d.id = 'seat' + i;
+      d.innerHTML = '<span class="crownmark">👑</span><img src="' + p.img + '" alt=""><div class="nm' + (p.human ? ' you' : '') + '">' + p.name + '</div><div class="bal" id="bal' + i + '">' + CHIPS.toLocaleString() + '</div><span class="delta" id="delta' + i + '"></span>';
+      seatsEl.appendChild(d);
+    });
+  }
+
+  function buildCards() {
+    cardsEl.innerHTML = '';
+    CARDS.forEach(function (c, i) {
+      var d = document.createElement('div');
+      d.className = 'card'; d.id = 'card' + i;
+      d.innerHTML = '<div class="ico">' + c.ico + '</div><div class="cn">' + c.name + '</div><div class="sw">&plusmn;' + c.swing + '</div><div class="rk ' + c.tier + '">' + TIER[c.tier].label + ' risk</div>';
+      d.addEventListener('click', function () {
+        if (humanResolve) { var r = humanResolve; humanResolve = null; cardsEl.classList.remove('live'); r(i); }
+      });
+      cardsEl.appendChild(d);
+    });
+  }
+
+  function setBal(i, v, delta) {
+    bal[i] = v;
+    document.getElementById('bal' + i).textContent = Math.max(0, v).toLocaleString();
+    if (delta) {
+      var d = document.getElementById('delta' + i);
+      d.textContent = (delta > 0 ? '+' : '') + delta;
+      d.style.color = delta > 0 ? 'var(--good)' : 'var(--bad)';
+      d.classList.remove('show'); void d.offsetWidth; d.classList.add('show');
+    }
+    markLeader();
+  }
+
+  function markLeader() {
+    var lead = -1, best = -Infinity;
+    for (var i = 0; i < NP; i++) if (alive[i] && bal[i] > best) { best = bal[i]; lead = i; }
+    for (var j = 0; j < NP; j++) document.getElementById('seat' + j).classList.toggle('lead', j === lead);
+  }
+
+  function log(html) {
+    var li = document.createElement('li');
+    li.innerHTML = html;
+    feedEl.insertBefore(li, feedEl.firstChild);
+    while (feedEl.children.length > 40) feedEl.removeChild(feedEl.lastChild);
+  }
+
+  function banner(msg, cls) {
+    bannerEl.textContent = msg;
+    bannerEl.className = 'banner ' + (cls || '');
+  }
+
+  function nameOf(i) { return i === 0 ? '<b class="bl">You</b>' : '<b>' + PLAYERS[i].name + '</b>'; }
+
+  function richestOther(p) {
+    var best = -Infinity, who = -1;
+    for (var i = 0; i < NP; i++) if (i !== p && alive[i] && bal[i] > best) { best = bal[i]; who = i; }
+    return who;
+  }
+  function poorestOther(p) {
+    var worst = Infinity, who = -1;
+    for (var i = 0; i < NP; i++) if (i !== p && alive[i] && bal[i] < worst) { worst = bal[i]; who = i; }
+    return who;
+  }
+
+  function botPick(p, r) {
+    var lead = 0, best = -Infinity;
+    for (var i = 0; i < NP; i++) if (alive[i] && bal[i] > best) { best = bal[i]; lead = i; }
+    var gap = bal[lead] - bal[p], tier;
+    if (ROUNDS - r <= 3 && gap > 400) tier = 'high';
+    else if (gap <= 150) tier = 'low';
+    else if (gap <= 500) tier = 'med';
+    else tier = 'high';
+    var opts = CARDS.map(function (c, i) { return c.tier === tier ? i : -1; }).filter(function (i) { return i >= 0; });
+    return opts[Math.floor(Math.random() * opts.length)];
+  }
+
+  async function resolvePick(p, ci, r, allowSpecial) {
+    var c = CARDS[ci];
+    var cardEl = document.getElementById('card' + ci);
+    cardEl.classList.remove('flash'); void cardEl.offsetWidth; cardEl.classList.add('flash');
+    await sleep(650);
+    var roll = Math.random();
+    if (allowSpecial && roll < P_STEAL) {
+      var v = richestOther(p);
+      if (v >= 0) {
+        var amt = Math.min(c.swing, Math.max(0, bal[v]));
+        setBal(v, bal[v] - amt, -amt); setBal(p, bal[p] + amt, amt);
+        log(nameOf(p) + ' flipped ' + c.ico + ' <b>Steal!</b> — took <b class="go">' + amt + '</b> from ' + nameOf(v));
+        banner(PLAYERS[p].name + ' steals ' + amt + ' from ' + PLAYERS[v].name + '!', 'gold');
+      }
+    } else if (allowSpecial && roll < P_STEAL + P_DONATE) {
+      var w = poorestOther(p);
+      if (w >= 0) {
+        var amt2 = Math.min(c.swing, Math.max(0, bal[p]));
+        setBal(p, bal[p] - amt2, -amt2); setBal(w, bal[w] + amt2, amt2);
+        log(nameOf(p) + ' flipped ' + c.ico + ' <b>Donate</b> — gave <b class="go">' + amt2 + '</b> to ' + nameOf(w));
+        banner(PLAYERS[p].name + ' donates ' + amt2 + ' to ' + PLAYERS[w].name, 'gold');
+      }
+    } else if (allowSpecial && roll < SPECIAL) {
+      log(nameOf(p) + ' flipped ' + c.ico + ' <b class="go">Pick 2!</b> — two bonus picks');
+      banner(PLAYERS[p].name + ' hits Pick 2 — two more cards!', 'gold');
+      await sleep(700);
+      for (var k = 0; k < 2 && alive[p]; k++) {
+        var ci2 = await choose(p, r, 'Pick 2 — bonus card ' + (k + 1) + ' of 2');
+        await resolvePick(p, ci2, r, false);
+      }
+      return;
+    } else {
+      var win = Math.random() < TIER[c.tier].p;
+      var d = win ? c.swing : -c.swing;
+      setBal(p, bal[p] + d, d);
+      log(nameOf(p) + ' picked ' + c.ico + ' ' + c.name + ' &rarr; <b class="' + (win ? 'g' : 'b') + '">' + (win ? '+' : '') + d + '</b>');
+    }
+    if (bal[p] <= 0 && alive[p]) {
+      alive[p] = false;
+      document.getElementById('seat' + p).classList.add('dead');
+      log(nameOf(p) + ' <b class="b">busted out</b> 💀');
+      banner(PLAYERS[p].name + ' is out of chips!', 'hot');
+      await sleep(700);
+    }
+  }
+
+  function choose(p, r, promptMsg) {
+    if (p === 0) {
+      banner(promptMsg || 'Your turn — pick a card', 'hot');
+      cardsEl.classList.add('live');
+      return new Promise(function (res) { humanResolve = res; });
+    }
+    return sleep(RM ? 60 : 620 + Math.random() * 320).then(function () { return botPick(p, r); });
+  }
+
+  async function turn(p, r) {
+    if (!alive[p]) return;
+    for (var i = 0; i < NP; i++) document.getElementById('seat' + i).classList.toggle('turn', i === p);
+    if (p !== 0) banner(PLAYERS[p].name + ' is picking…');
+    var ci = await choose(p, r);
+    await resolvePick(p, ci, r, true);
+    await sleep(280);
+  }
+
+  async function bonusRound() {
+    banner('SUDDEN DEATH — everyone picks one card', 'gold');
+    log('<b class="go">⚡ Bonus round!</b> Tie for first — sudden death.');
+    await sleep(900);
+    for (var p = 0; p < NP; p++) {
+      if (!alive[p]) continue;
+      for (var i = 0; i < NP; i++) document.getElementById('seat' + i).classList.toggle('turn', i === p);
+      var ci = await choose(p, ROUNDS, p === 0 ? 'Sudden death — pick your card' : null);
+      await resolvePick(p, ci, ROUNDS, false);
+    }
+  }
+
+  function ranked() {
+    return Array.from({ length: NP }, function (_, i) { return i; })
+      .sort(function (a, b) { return bal[b] - bal[a]; });
+  }
+
+  async function game() {
+    bal = []; alive = [];
+    for (var i = 0; i < NP; i++) { bal.push(CHIPS); alive.push(true); }
+    buildSeats(); markLeader();
+    feedEl.innerHTML = '';
+    log('Six sharks paid <b class="go">100</b> each — the pool is <b class="go">600</b>. Good luck. 🦈');
+    gameOn = true;
+    for (var r = 0; r < ROUNDS; r++) {
+      if (alive.filter(Boolean).length <= 1) break;
+      roundEl.textContent = r + 1;
+      log('<b>— Round ' + (r + 1) + ' —</b>');
+      for (var p = 0; p < NP; p++) {
+        await turn((p + r) % NP, r);
+        if (alive.filter(Boolean).length <= 1) break;
+      }
+    }
+    var rk = ranked(), tries = 0;
+    while (alive.filter(Boolean).length > 1 && bal[rk[0]] === bal[rk[1]] && tries < 3) {
+      await bonusRound(); rk = ranked(); tries++;
+    }
+    endGame(rk);
+  }
+
+  function endGame(rk) {
+    gameOn = false;
+    var pay = [300, 200, 100, 0, 0, 0];
+    var youRank = rk.indexOf(0);
+    var title = youRank === 0 ? 'You ate the table 🦈' : (youRank <= 2 ? 'In the money' : (alive[0] ? 'The reef wins this time' : 'Busted out'));
+    document.getElementById('end-title').textContent = title;
+    var net = pay[youRank] - 100;
+    document.getElementById('end-sub').textContent = youRank === 0
+      ? 'First place — you take 300 from the pool (net ' + (net > 0 ? '+' : '') + net + ' points).'
+      : 'You finished ' + ['1st','2nd','3rd','4th','5th','6th'][youRank] + (pay[youRank] ? ' — you win ' + pay[youRank] + ' from the pool (net ' + (net > 0 ? '+' : '') + net + ').' : ' — entry fee lost this time (−100).');
+    var pod = document.getElementById('podium');
+    pod.innerHTML = '';
+    rk.forEach(function (p, idx) {
+      var li = document.createElement('li');
+      if (p === 0) li.className = 'me';
+      li.innerHTML = '<span class="r">' + (idx + 1) + '</span><img src="' + PLAYERS[p].img + '" alt=""><span class="pn">' + PLAYERS[p].name + (alive[p] ? '' : ' 💀') + '</span><span class="pb">' + Math.max(0, bal[p]).toLocaleString() + '</span><span class="pay" style="color:' + (pay[idx] ? 'var(--gold)' : 'var(--faint)') + '">' + (pay[idx] ? '+' + pay[idx] : '—') + '</span>';
+      pod.appendChild(li);
+    });
+    document.getElementById('end-overlay').classList.add('open');
+    if (youRank === 0) confetti();
+  }
+
+  function confetti() {
+    if (RM) return;
+    var colors = ['#38a9e4', '#8fd0f2', '#ffffff', '#1878b8', '#f4c95d'];
+    for (var i = 0; i < 70; i++) {
+      var p = document.createElement('div');
+      p.className = 'cf';
+      p.style.left = Math.random() * 100 + 'vw';
+      p.style.background = colors[i % colors.length];
+      p.style.animationDuration = (1.6 + Math.random() * 1.5).toFixed(2) + 's';
+      p.style.animationDelay = (Math.random() * 0.5).toFixed(2) + 's';
+      document.body.appendChild(p);
+      (function (el) { setTimeout(function () { el.remove(); }, 4200); })(p);
+    }
+  }
+
+  document.getElementById('start-btn').addEventListener('click', function () {
+    document.getElementById('intro-overlay').classList.remove('open');
+    game();
+  });
+  document.getElementById('again-btn').addEventListener('click', function () {
+    document.getElementById('end-overlay').classList.remove('open');
+    game();
+  });
+
+  buildSeats(); buildCards();
+})();
+</script>
+</body>
+</html>
