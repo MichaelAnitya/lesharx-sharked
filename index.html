@@ -6,7 +6,7 @@
 <title>Sharked — the LeSharX card game</title>
 <meta name="description" content="Sharked: a multiplayer press-your-luck card game for the LeSharX community. Play against five bot sharks.">
 <meta property="og:title" content="Sharked — the LeSharX card game">
-<meta property="og:description" content="Pick cards, steal from the leader, survive 10 rounds. A game for the LeSharX community.">
+<meta property="og:description" content="Pick cards, rob your rivals, survive 10 rounds. A game for the LeSharX community.">
 <meta property="og:image" content="https://michaelanitya.github.io/lesharx-sharked/assets/logo.webp">
 <link rel="icon" type="image/webp" href="assets/logo.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -39,6 +39,12 @@
   .chip { font-size: 11.5px; color: var(--dim); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
   .chip b { color: var(--blue); font-weight: 800; }
   .chip.pool b { color: var(--gold); }
+  .helpbtn {
+    width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line-2);
+    background: var(--panel); color: var(--dim); font-weight: 800; font-size: 14px;
+    cursor: pointer; transition: color .15s, border-color .15s;
+  }
+  .helpbtn:hover { color: var(--blue); border-color: var(--blue); }
 
   .seats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; margin-bottom: 12px; }
   .seat {
@@ -75,7 +81,7 @@
   .banner.gold { color: var(--gold); }
   .timerwrap { height: 4px; border-radius: 2px; background: var(--panel-2); margin: 0 auto 10px; max-width: 340px; overflow: hidden; visibility: hidden; }
   .timerwrap.on { visibility: visible; }
-  #timerbar { height: 100%; width: 100%; background: var(--blue); border-radius: 2px; }
+  .timerwrap .bar { height: 100%; width: 100%; background: var(--blue); border-radius: 2px; }
 
   .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
   .card {
@@ -108,10 +114,7 @@
   #feed b { font-weight: 800; }
   .g { color: var(--good); } .b { color: var(--bad); } .go { color: var(--gold); } .bl { color: var(--blue); }
 
-  .popup {
-    position: fixed; inset: 0; z-index: 60; display: none;
-    align-items: center; justify-content: center; pointer-events: none;
-  }
+  .popup { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; pointer-events: none; }
   .popup.show { display: flex; }
   .popup .ptxt {
     font-family: var(--font-d); font-weight: 800; font-size: clamp(34px, 9vw, 58px);
@@ -127,12 +130,44 @@
     100% { opacity: 0; transform: scale(1.06); }
   }
 
+  .sp-overlay { position: fixed; inset: 0; z-index: 70; background: rgba(3,6,10,0.88); display: none; align-items: center; justify-content: center; padding: 16px; }
+  .sp-overlay.open { display: flex; }
+  .sp-box { width: 100%; max-width: 560px; text-align: center; animation: rise .35s ease; }
+  .sp-title { font-family: var(--font-d); font-weight: 800; font-size: clamp(24px, 6vw, 38px); margin-bottom: 4px; }
+  .sp-overlay.steal .sp-title { color: var(--bad); text-shadow: 0 0 34px rgba(255,100,112,0.5); }
+  .sp-overlay.donate .sp-title { color: var(--gold); text-shadow: 0 0 34px rgba(244,201,93,0.5); }
+  .sp-sub { font-size: 13px; color: var(--dim); margin-bottom: 22px; }
+  .sp-targets { position: relative; display: flex; justify-content: center; gap: 10px; padding-top: 34px; margin-bottom: 26px; flex-wrap: nowrap; }
+  .sp-t {
+    width: 92px; background: var(--panel-2); border: 1.5px solid var(--line); border-radius: 13px;
+    padding: 12px 6px 10px; transition: transform .18s, border-color .18s, box-shadow .18s, opacity .3s;
+  }
+  .sp-overlay.human .sp-t:not(.locked) { cursor: pointer; }
+  .sp-t img { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line-2); object-fit: cover; }
+  .sp-t .tn { font-size: 10.5px; font-weight: 600; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sp-t .tb { font-family: var(--font-d); font-size: 11px; color: var(--dim); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .sp-t .tlock { font-size: 8.5px; color: var(--faint); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 3px; height: 10px; }
+  .sp-t.locked { opacity: 0.35; filter: grayscale(0.8); }
+  .sp-t.hot { transform: translateY(-6px); }
+  .sp-overlay.steal .sp-t.hot { border-color: var(--bad); box-shadow: 0 8px 26px rgba(255,100,112,0.3); }
+  .sp-overlay.donate .sp-t.hot { border-color: var(--gold); box-shadow: 0 8px 26px rgba(244,201,93,0.3); }
+  .sp-t.landed { transform: translateY(-6px) scale(1.06); }
+  .sp-overlay.steal .sp-t.landed { border-color: var(--bad); box-shadow: 0 0 36px rgba(255,100,112,0.55); }
+  .sp-overlay.donate .sp-t.landed { border-color: var(--gold); box-shadow: 0 0 36px rgba(244,201,93,0.55); }
+  .sp-hand { position: absolute; top: -2px; font-size: 27px; transition: left .28s ease; pointer-events: none; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.6)); }
+  .sp-picker { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .sp-picker .pa { position: relative; width: 62px; height: 62px; }
+  .sp-picker .pa img { width: 62px; height: 62px; border-radius: 50%; border: 2px solid var(--line-2); object-fit: cover; }
+  .sp-picker .pa .pe { position: absolute; bottom: -6px; right: -10px; font-size: 26px; }
+  .sp-picker .pl { font-size: 12px; color: var(--dim); font-weight: 600; }
+  .sp-timer { max-width: 260px; }
+
   .overlay { position: fixed; inset: 0; background: rgba(3,6,10,0.82); z-index: 90; display: none; align-items: center; justify-content: center; padding: 18px; }
   .overlay.open { display: flex; }
   .panelbox {
     background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 18px;
-    padding: 26px 24px; width: 100%; max-width: 420px; animation: rise .35s ease; text-align: center;
-    max-height: 90vh; overflow-y: auto;
+    padding: 26px 24px; width: 100%; max-width: 430px; animation: rise .35s ease; text-align: center;
+    max-height: 88vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent;
   }
   @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
   .panelbox h2 { font-family: var(--font-d); font-weight: 800; font-size: 19px; margin-bottom: 6px; }
@@ -140,6 +175,11 @@
   .panelbox .sub { font-size: 13px; color: var(--dim); line-height: 1.65; margin-bottom: 16px; }
   .rules { text-align: left; font-size: 12.5px; color: var(--dim); line-height: 1.7; margin-bottom: 18px; }
   .rules b { color: var(--ink); }
+  .rules h3 { font-family: var(--font-d); font-size: 11px; font-weight: 600; color: var(--blue); text-transform: uppercase; letter-spacing: 0.08em; margin: 14px 0 4px; }
+  .rules h3:first-child { margin-top: 0; }
+  .rules table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 4px 0; }
+  .rules td { padding: 2.5px 4px; border-bottom: 1px solid rgba(72,160,220,0.08); }
+  .rules td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
   .btn {
     font-family: var(--font-b); font-weight: 800; font-size: 14px; padding: 14px 28px;
     border-radius: 12px; border: none; cursor: pointer; background: var(--blue); color: #04121e;
@@ -174,6 +214,10 @@
     .card .cn { font-size: 9.5px; }
     .card .sw { font-size: 9.5px; }
     .hud { flex-wrap: wrap; justify-content: flex-end; }
+    .sp-targets { gap: 6px; }
+    .sp-t { width: 60px; padding: 8px 4px 7px; }
+    .sp-t img { width: 34px; height: 34px; }
+    .sp-t .tb { font-size: 9.5px; }
   }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
@@ -191,12 +235,13 @@
     <div class="hud">
       <span class="chip">Round <b id="round">–</b>/10</span>
       <span class="chip pool">Pool <b id="pool">600</b></span>
+      <button class="helpbtn" id="help-btn" aria-label="How to play">?</button>
     </div>
   </header>
 
   <div class="seats" id="seats"></div>
   <div class="banner" id="banner">Welcome to the reef.</div>
-  <div class="timerwrap" id="timerwrap"><div id="timerbar"></div></div>
+  <div class="timerwrap" id="timerwrap"><div class="bar" id="timerbar"></div></div>
   <div class="cards" id="cards"></div>
 
   <div class="feedbox">
@@ -211,19 +256,65 @@
 
 <div class="popup" id="popup"><div class="ptxt" id="ptxt"></div></div>
 
+<div class="sp-overlay" id="sp">
+  <div class="sp-box">
+    <div class="sp-title" id="sp-title"></div>
+    <div class="sp-sub" id="sp-sub"></div>
+    <div class="sp-targets" id="sp-targets"><div class="sp-hand" id="sp-hand"></div></div>
+    <div class="sp-picker">
+      <div class="pa"><img id="sp-pimg" src="" alt=""><span class="pe" id="sp-pemoji"></span></div>
+      <div class="pl" id="sp-pname"></div>
+    </div>
+    <div class="timerwrap sp-timer" id="sp-timerwrap"><div class="bar" id="sp-timerbar"></div></div>
+  </div>
+</div>
+
 <div class="overlay open" id="intro-overlay">
   <div class="panelbox">
     <h2>SHARK<em>ED</em></h2>
     <p class="sub">Six sharks. Ten rounds. Most chips wins the pool.</p>
     <div class="rules">
       <b>Entry:</b> 100 points each &rarr; 600-point prize pool. You play with 2,500 chips.<br>
-      <b>Your turn:</b> pick a card within <b>20 seconds</b> or one is picked for you. Low-risk cards usually pay small; high-risk cards usually punish, but pay big.<br>
-      <b>Each card can only be taken once per round</b> &mdash; slow pickers get squeezed.<br>
-      <b>Specials (rare):</b> Steal takes the card's value from the richest shark. Donate feeds the poorest. Pick 2 forces two bonus picks (one per round, max).<br>
-      <b>Bust at 0 chips</b> and you're out. Tie for first &rarr; sudden-death bonus round.<br>
-      <b>Payout:</b> 1st +300, 2nd +200, 3rd +100.
+      <b>Your turn:</b> pick a card within <b>20 seconds</b> or one is picked for you. Each card can only be taken <b>once per round</b>.<br>
+      <b>Steal &amp; Donate:</b> when you flip one, <b>you choose the target</b>.<br>
+      <b>Bust at 0 chips</b> and you're out. Tie for first &rarr; sudden death.<br>
+      Full rules any time via the <b>?</b> button.
     </div>
     <button class="btn" id="start-btn">Take a seat</button>
+  </div>
+</div>
+
+<div class="overlay" id="help-overlay">
+  <div class="panelbox">
+    <h2>How to play</h2>
+    <div class="rules">
+      <h3>The goal</h3>
+      Finish 10 rounds with the most chips. Everyone pays <b>100 points</b> in; the 600-point pool pays <b>1st +300 &middot; 2nd +200 &middot; 3rd +100</b>.
+
+      <h3>Your turn</h3>
+      When your seat lights up, pick one card within <b>20 seconds</b> (watch the blue bar) or the game auto-picks for you. Turn order rotates every round.
+
+      <h3>The cards</h3>
+      Every card is a gamble: win its value or lose it. Low-risk cards win <b>60%</b> of the time, medium <b>50%</b>, high <b>42%</b> &mdash; safe cards grind, big cards bite.
+      <table>
+        <tr><td>😇 Halo &middot; 🪸 Coral &middot; 🪙 Gold</td><td>&plusmn;50 / 100 / 150 &middot; low</td></tr>
+        <tr><td>🍑 Naked &middot; 🧥 Hoodie</td><td>&plusmn;300 / 350 &middot; medium</td></tr>
+        <tr><td>💰 Pimp &middot; 🕴️ Suit &middot; 👑 Crown</td><td>&plusmn;500 / 550 / 600 &middot; high</td></tr>
+      </table>
+
+      <h3>Once per round</h3>
+      Each card can only be taken <b>once per round</b> &mdash; taken cards grey out with the taker's face on them. Pick late and you get squeezed into what's left. The spread resets every round.
+
+      <h3>Specials</h3>
+      Rarely, a card flips into a special instead of paying out:<br>
+      <b>Steal</b> &mdash; take the card's value from any player <b>you choose</b> (20s to decide). You can't rob the same player twice in a row.<br>
+      <b>Donate</b> &mdash; give the card's value to a player you choose.<br>
+      <b>Pick 2</b> &mdash; immediately pick two bonus cards. One Pick&nbsp;2 max per round.
+
+      <h3>Busting &amp; sudden death</h3>
+      Hit 0 chips and you're out for good. If the top two tie after round 10, everyone still alive plays a sudden-death pick &mdash; fresh spread, no specials, highest total wins.
+    </div>
+    <button class="btn" id="help-close">Got it</button>
   </div>
 </div>
 
@@ -239,7 +330,9 @@
 <script>
 (function () {
   var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var FAST = /[?&]fast/.test(location.search);
+  var Q = location.search + ' ' + location.hash;
+  var FAST = /fast/.test(Q);
+  var TESTMODE = /test/.test(Q);
   function ms(x) { return RM ? Math.min(x, 60) : (FAST ? Math.max(60, x * 0.18) : x); }
 
   var CARDS = [
@@ -256,13 +349,14 @@
   var PREF = { low: ['low', 'med', 'high'], med: ['med', 'low', 'high'], high: ['high', 'med', 'low'] };
   var ROUNDS = 10, CHIPS = 2500, NP = 6, HUMAN_MS = 20000;
   var SPECIAL = 0.12, P_STEAL = 0.06, P_DONATE = 0.024;
+  if (TESTMODE) { SPECIAL = 0.6; P_STEAL = 0.35; P_DONATE = 0.15; }
   var PLAYERS = [
     { name: 'You', img: 'assets/logo.webp', human: true },
-    { name: 'Chomps', img: 'assets/bot1.webp', think: [700, 1500] },
-    { name: 'Finley', img: 'assets/bot2.webp', think: [1800, 3200] },
-    { name: 'Bruce', img: 'assets/bot3.webp', think: [3000, 4800] },
-    { name: 'Mako', img: 'assets/bot4.webp', think: [1300, 2600] },
-    { name: 'Tigra', img: 'assets/bot5.webp', think: [2000, 3800] },
+    { name: 'Chomps', img: 'assets/bot1.webp', think: [1200, 2400] },
+    { name: 'Finley', img: 'assets/bot2.webp', think: [2800, 4800] },
+    { name: 'Bruce', img: 'assets/bot3.webp', think: [4500, 7000] },
+    { name: 'Mako', img: 'assets/bot4.webp', think: [2200, 4000] },
+    { name: 'Tigra', img: 'assets/bot5.webp', think: [3200, 5500] },
   ];
 
   var seatsEl = document.getElementById('seats');
@@ -273,7 +367,7 @@
   var timerwrapEl = document.getElementById('timerwrap');
   var timerbarEl = document.getElementById('timerbar');
 
-  var bal, alive, takenBy, pick2Used, humanResolve = null, humanTimer = null;
+  var bal, alive, takenBy, pick2Used, lastSteal, humanResolve = null, humanTimer = null;
 
   function sleep(t) { return new Promise(function (r) { setTimeout(r, ms(t)); }); }
 
@@ -361,15 +455,21 @@
 
   function nameOf(i) { return i === 0 ? '<b class="bl">You</b>' : '<b>' + PLAYERS[i].name + '</b>'; }
 
-  function richestOther(p) {
-    var best = -Infinity, who = -1;
-    for (var i = 0; i < NP; i++) if (i !== p && alive[i] && bal[i] > best) { best = bal[i]; who = i; }
-    return who;
+  function othersAlive(p) {
+    var a = [];
+    for (var i = 0; i < NP; i++) if (alive[i] && i !== p) a.push(i);
+    return a;
   }
-  function poorestOther(p) {
-    var worst = Infinity, who = -1;
-    for (var i = 0; i < NP; i++) if (i !== p && alive[i] && bal[i] < worst) { worst = bal[i]; who = i; }
-    return who;
+
+  function nearestAbove(p, pool) {
+    var above = pool.filter(function (i) { return bal[i] > bal[p]; });
+    var pick = above.length ? above : pool;
+    return pick.reduce(function (best, i) {
+      return Math.abs(bal[i] - bal[p]) < Math.abs(bal[best] - bal[p]) ? i : best;
+    }, pick[0]);
+  }
+  function poorestOf(pool) {
+    return pool.reduce(function (best, i) { return bal[i] < bal[best] ? i : best; }, pool[0]);
   }
 
   function botPick(p, r) {
@@ -389,21 +489,101 @@
     return avail[0];
   }
 
-  function startHumanTimer(onExpire) {
-    var T = RM ? HUMAN_MS : (FAST ? 6000 : HUMAN_MS);
-    timerwrapEl.classList.add('on');
-    timerbarEl.style.transition = 'none';
-    timerbarEl.style.width = '100%';
-    void timerbarEl.offsetWidth;
+  function startHumanTimer(wrapEl, barEl, onExpire) {
+    var T = FAST && !RM ? 6000 : HUMAN_MS;
+    wrapEl.classList.add('on');
+    barEl.style.transition = 'none';
+    barEl.style.width = '100%';
+    void barEl.offsetWidth;
     if (!RM) {
-      timerbarEl.style.transition = 'width ' + T + 'ms linear';
-      timerbarEl.style.width = '0%';
+      barEl.style.transition = 'width ' + T + 'ms linear';
+      barEl.style.width = '0%';
     }
-    humanTimer = setTimeout(onExpire, T);
+    return setTimeout(onExpire, T);
   }
   function stopHumanTimer() {
     if (humanTimer) { clearTimeout(humanTimer); humanTimer = null; }
     timerwrapEl.classList.remove('on');
+  }
+
+  function specialTarget(p, kind, amount) {
+    return new Promise(function (resolve) {
+      var pool = othersAlive(p);
+      if (!pool.length) { resolve(-1); return; }
+      var elig = pool;
+      if (kind === 'steal') {
+        var filtered = pool.filter(function (i) { return i !== lastSteal[p]; });
+        if (filtered.length) elig = filtered;
+      }
+      var isHuman = p === 0;
+      var sp = document.getElementById('sp');
+      sp.className = 'sp-overlay open ' + kind + (isHuman ? ' human' : '');
+      document.getElementById('sp-title').textContent = (kind === 'steal' ? 'STEAL ' : 'DONATE ') + amount;
+      document.getElementById('sp-sub').textContent = isHuman
+        ? (kind === 'steal' ? 'Choose who to rob — you can’t hit the same shark twice in a row' : 'Choose who receives your gift')
+        : PLAYERS[p].name + ' is choosing a target…';
+      document.getElementById('sp-pimg').src = PLAYERS[p].img;
+      document.getElementById('sp-pemoji').textContent = kind === 'steal' ? '🦹' : '😇';
+      document.getElementById('sp-pname').textContent = (isHuman ? 'You' : PLAYERS[p].name) + (kind === 'steal' ? ' — the heist' : ' — the gift');
+      var hand = document.getElementById('sp-hand');
+      hand.textContent = kind === 'steal' ? '🫳' : '💸';
+
+      var targetsEl = document.getElementById('sp-targets');
+      targetsEl.querySelectorAll('.sp-t').forEach(function (n) { n.remove(); });
+      var cardEls = {};
+      pool.forEach(function (i) {
+        var locked = elig.indexOf(i) === -1;
+        var d = document.createElement('div');
+        d.className = 'sp-t' + (locked ? ' locked' : '');
+        d.innerHTML = '<img src="' + PLAYERS[i].img + '" alt=""><div class="tn">' + PLAYERS[i].name + '</div><div class="tb">' + Math.max(0, bal[i]).toLocaleString() + '</div><div class="tlock">' + (locked ? 'just robbed' : '') + '</div>';
+        if (isHuman && !locked) d.addEventListener('click', function () { land(i); });
+        targetsEl.appendChild(d);
+        cardEls[i] = d;
+      });
+
+      var hopIdx = 0, hopTimer = null, expireTimer = null, landed = false;
+      function positionHand(i) {
+        var el = cardEls[i];
+        hand.style.left = (el.offsetLeft + el.offsetWidth / 2 - 14) + 'px';
+        pool.forEach(function (j) { cardEls[j].classList.toggle('hot', j === i); });
+      }
+      function hop() {
+        hopIdx = (hopIdx + 1) % elig.length;
+        positionHand(elig[hopIdx]);
+      }
+      positionHand(elig[0]);
+      if (!RM) hopTimer = setInterval(hop, FAST ? 200 : 380);
+
+      function land(victim) {
+        if (landed) return;
+        landed = true;
+        if (hopTimer) clearInterval(hopTimer);
+        if (expireTimer) clearTimeout(expireTimer);
+        document.getElementById('sp-timerwrap').classList.remove('on');
+        positionHand(victim);
+        cardEls[victim].classList.remove('hot');
+        cardEls[victim].classList.add('landed');
+        sleep(950).then(function () {
+          sp.className = 'sp-overlay';
+          resolve(victim);
+        });
+      }
+
+      if (isHuman) {
+        expireTimer = startHumanTimer(
+          document.getElementById('sp-timerwrap'),
+          document.getElementById('sp-timerbar'),
+          function () {
+            var def = kind === 'steal' ? nearestAbove(p, elig) : poorestOf(elig);
+            log(nameOf(p) + ' hesitated too long — target auto-chosen');
+            land(def);
+          }
+        );
+      } else {
+        var choice = kind === 'steal' ? nearestAbove(p, elig) : poorestOf(elig);
+        sleep(2600 + Math.random() * 1600).then(function () { land(choice); });
+      }
+    });
   }
 
   function choose(p, r, promptMsg) {
@@ -412,7 +592,7 @@
       cardsEl.classList.add('live');
       return new Promise(function (res) {
         humanResolve = res;
-        startHumanTimer(function () {
+        humanTimer = startHumanTimer(timerwrapEl, timerbarEl, function () {
           if (humanResolve) {
             var rr = humanResolve; humanResolve = null;
             stopHumanTimer();
@@ -444,21 +624,28 @@
     banner(PLAYERS[p].name + ' picked ' + c.name + '…', p === 0 ? 'hot' : '');
     await sleep(780);
     var roll = Math.random();
-    if (allowSpecial && roll < P_STEAL) {
-      var v = richestOther(p);
+    if (allowSpecial && roll < P_STEAL && othersAlive(p).length) {
+      banner(PLAYERS[p].name + ' flipped a STEAL!', 'gold');
+      log(nameOf(p) + ' flipped ' + c.ico + ' <b>Steal ' + c.swing + '!</b>');
+      await sleep(650);
+      var v = await specialTarget(p, 'steal', c.swing);
       if (v >= 0) {
+        lastSteal[p] = v;
         var amt = Math.min(c.swing, Math.max(0, bal[v]));
         setBal(v, bal[v] - amt, -amt); setBal(p, bal[p] + amt, amt);
-        log(nameOf(p) + ' flipped ' + c.ico + ' <b>Steal!</b> — took <b class="go">' + amt + '</b> from ' + nameOf(v));
-        banner(PLAYERS[p].name + ' steals ' + amt + ' from ' + PLAYERS[v].name + '!', 'gold');
+        log(nameOf(p) + ' robbed <b class="go">' + amt + '</b> from ' + nameOf(v));
+        banner(PLAYERS[p].name + ' robs ' + amt + ' from ' + PLAYERS[v].name + '!', 'gold');
       }
-    } else if (allowSpecial && roll < P_STEAL + P_DONATE) {
-      var w = poorestOther(p);
+    } else if (allowSpecial && roll < P_STEAL + P_DONATE && othersAlive(p).length) {
+      banner(PLAYERS[p].name + ' flipped a DONATE', 'gold');
+      log(nameOf(p) + ' flipped ' + c.ico + ' <b>Donate ' + c.swing + '</b>');
+      await sleep(650);
+      var w = await specialTarget(p, 'donate', c.swing);
       if (w >= 0) {
         var amt2 = Math.min(c.swing, Math.max(0, bal[p]));
         setBal(p, bal[p] - amt2, -amt2); setBal(w, bal[w] + amt2, amt2);
-        log(nameOf(p) + ' flipped ' + c.ico + ' <b>Donate</b> — gave <b class="go">' + amt2 + '</b> to ' + nameOf(w));
-        banner(PLAYERS[p].name + ' donates ' + amt2 + ' to ' + PLAYERS[w].name, 'gold');
+        log(nameOf(p) + ' gifted <b class="go">' + amt2 + '</b> to ' + nameOf(w));
+        banner(PLAYERS[p].name + ' gifts ' + amt2 + ' to ' + PLAYERS[w].name, 'gold');
       }
     } else if (allowSpecial && roll < SPECIAL && !pick2Used && availCards().length > 0) {
       pick2Used = true;
@@ -517,8 +704,8 @@
   }
 
   async function game() {
-    bal = []; alive = [];
-    for (var i = 0; i < NP; i++) { bal.push(CHIPS); alive.push(true); }
+    bal = []; alive = []; lastSteal = [];
+    for (var i = 0; i < NP; i++) { bal.push(CHIPS); alive.push(true); lastSteal.push(-1); }
     buildSeats(); markLeader();
     feedEl.innerHTML = '';
     log('Six sharks paid <b class="go">100</b> each — the pool is <b class="go">600</b>. Good luck. 🦈');
@@ -584,10 +771,27 @@
     document.getElementById('end-overlay').classList.remove('open');
     game();
   });
+  document.getElementById('help-btn').addEventListener('click', function () {
+    document.getElementById('help-overlay').classList.add('open');
+  });
+  document.getElementById('help-close').addEventListener('click', function () {
+    document.getElementById('help-overlay').classList.remove('open');
+  });
+  document.getElementById('help-overlay').addEventListener('click', function (e) {
+    if (e.target === this) this.classList.remove('open');
+  });
 
   takenBy = [-1, -1, -1, -1, -1, -1, -1, -1];
   pick2Used = false;
   buildSeats(); buildCards(); renderCards();
+
+  if (TESTMODE) {
+    window.__test = {
+      steal: function (p) { return specialTarget(p, 'steal', 500); },
+      donate: function (p) { return specialTarget(p, 'donate', 300); },
+      state: function () { return { bal: bal, alive: alive, lastSteal: lastSteal }; }
+    };
+  }
 })();
 </script>
 </body>
